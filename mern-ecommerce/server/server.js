@@ -1,0 +1,37 @@
+import express from "express";
+import cors from "cors";
+import dotenv from "dotenv";
+import connectDB from "./config/db.js";
+
+dotenv.config();
+const app = express();
+
+//Middlewares
+app.use(cors());
+app.use(express.json());
+
+//Test route
+app.get("/", (req, res) => {
+  res.send("MERN E-Commerce API is running...");
+});
+
+///Health check route
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    messsage: "Backend is running fine",
+  });
+});
+
+//start server
+const PORT = process.env.PORT || 5000;
+
+const startserver = async () => {
+  await connectDB();
+};
+
+app.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
+});
+
+startserver();
