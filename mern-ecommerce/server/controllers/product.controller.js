@@ -1,22 +1,142 @@
 import Product from "../models/Product.js";
 
-// @desc    Get all active products
-// @route   GET /api/products
+// @desc    Get all active products with search
+// @route   GET /api/products?search=keyword
 // @access  Public
+
 export const getProducts = async (req, res) => {
   try {
-    const products = await Product.find({ isActive: true }).sort({
-      createdAt: -1,
-    });
+    // Get search, category, and price filters from URL query parameters
+    const {
+      search,
+      category,
+      minPrice,
+      maxPrice,
+      sort,
+      page = 1,
+      limit = 10,
+    } = req.query;
 
+    // By default, show only active products
+    const filter = {
+      isActive: true,
+    };
+
+    // 1. Search products by name or description
+    if (search && search.trim()) {
+      // Escape special regex characters to prevent unexpected search behavior
+      const escapedSearch = search
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+      filter.$or = [
+        { name: { $regex: escapedSearch, $options: "i" } },
+        { description: { $regex: escapedSearch, $options: "i" } },
+      ];
+    }
+
+    // 2. Filter products by category (case-insensitive)
+    if (category && category.trim()) {
+      filter.category = {
+        $regex: `^${category.trim()}$`,
+        $options: "i",
+      };
+    }
+
+    // 3. Filter products by minimum and maximum price
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      // If minimum price is not provided, use 0
+      const min = minPrice !== undefined ? Number(minPrice) : 0;
+
+      // If maximum price is not provided, use Infinity
+      const max = maxPrice !== undefined ? Number(maxPrice) : Infinity;
+
+      // Validate the price range
+      if (
+        !Number.isFinite(min) ||
+        min < 0 ||
+        (maxPrice !== undefined && (!Number.isFinite(max) || max < 0)) ||
+        min > max
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid price range",
+        });
+      }
+
+      // Apply minimum price condition
+      filter.price = {
+        $gte: min,
+      };
+
+      // Apply maximum price condition if provided
+      if (maxPrice !== undefined) {
+        filter.price.$lte = max;
+      }
+    }
+
+    // 4. Set sorting order based on the sort query parameter
+
+    // 4. Calculate pagination values
+    const currentPage = Number(page);
+    const productsPerPage = Number(limit);
+
+    // Validate pagination values
+    if (
+      !Number.isInteger(currentPage) ||
+      !Number.isInteger(productsPerPage) ||
+      currentPage < 1 ||
+      productsPerPage < 1 ||
+      productsPerPage > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination values",
+      });
+    }
+
+    // Calculate how many products to skip
+    const skip = (currentPage - 1) * productsPerPage;
+
+    let sortOption = { createdAt: -1 }; // Default: newest first
+
+    if (sort === "price_asc") {
+      sortOption = { price: 1 }; // Lowest price first
+    } else if (sort === "price_desc") {
+      sortOption = { price: -1 }; // Highest price first
+    } else if (sort === "oldest") {
+      sortOption = { createdAt: 1 }; // Oldest first
+    } else if (sort === "newest") {
+      sortOption = { createdAt: -1 }; // Newest first
+    }
+
+    // 5. Count all products matching the filters
+    const totalProducts = await Product.countDocuments(filter);
+
+    // 6. Fetch products with sorting and pagination
+    const products = await Product.find(filter)
+      .sort(sortOption)
+      .skip(skip)
+      .limit(productsPerPage);
+
+    // 7. Calculate total number of pages
+    const totalPages = Math.ceil(totalProducts / productsPerPage);
+
+    // 8. Send successful response
     return res.status(200).json({
       success: true,
       count: products.length,
+      totalProducts,
+      currentPage,
+      totalPages,
+      productsPerPage,
       products,
     });
   } catch (error) {
+    // Log error for debugging
     console.error("Get Products Error:", error.message);
 
+    // Send server error response
     return res.status(500).json({
       success: false,
       message: "Failed to fetch products",

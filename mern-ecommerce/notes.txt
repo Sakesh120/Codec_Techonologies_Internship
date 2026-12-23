@@ -1,0 +1,7 @@
+// server 
+// test users
+1) {
+  "name": "Test User",
+  "email": "testuser@example.com",
+  "password": "Test123456"
+}
