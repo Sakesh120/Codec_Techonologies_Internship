@@ -205,11 +205,18 @@ export const createProduct = async (req, res) => {
       });
     }
 
+    // Convert price and stock into numbers
+    const productPrice = Number(price);
+    const productStock = stock === undefined ? 0 : Number(stock);
+
+    // Validate price and stock values
     if (
-      !Number.isFinite(Number(price)) ||
-      Number(price) < 0 ||
-      !Number.isInteger(Number(stock ?? 0)) ||
-      Number(stock ?? 0) < 0
+      (typeof price === "string" && price.trim() === "") ||
+      !Number.isFinite(productPrice) ||
+      productPrice < 0 ||
+      (typeof stock === "string" && stock.trim() === "") ||
+      !Number.isInteger(productStock) ||
+      productStock < 0
     ) {
       return res.status(400).json({
         success: false,
@@ -220,10 +227,10 @@ export const createProduct = async (req, res) => {
     const product = await Product.create({
       name,
       description,
-      price: Number(price),
+      price: productPrice,
       category,
       image,
-      stock: Number(stock ?? 0),
+      stock: productStock,
     });
 
     return res.status(201).json({
@@ -234,6 +241,23 @@ export const createProduct = async (req, res) => {
   } catch (error) {
     console.error("Create Product Error:", error.message);
 
+    // Handle Mongoose validation errors
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    // Handle duplicate product-related database errors
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Duplicate product data",
+      });
+    }
+
+    // Handle unexpected server errors
     return res.status(500).json({
       success: false,
       message: "Failed to create product",
@@ -248,6 +272,21 @@ export const updateProduct = async (req, res) => {
   try {
     const { name, description, price, category, image, stock, isActive } =
       req.body;
+
+    // Validate text fields if they are included in the update request
+    if (
+      (name !== undefined && (typeof name !== "string" || !name.trim())) ||
+      (description !== undefined &&
+        (typeof description !== "string" || !description.trim())) ||
+      (category !== undefined &&
+        (typeof category !== "string" || !category.trim())) ||
+      (image !== undefined && typeof image !== "string")
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product text fields",
+      });
+    }
 
     // Validate price
     if (
@@ -291,6 +330,14 @@ export const updateProduct = async (req, res) => {
       updates.isActive = isActive;
     }
 
+    // Prevent updates when no valid fields are provided
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide at least one field to update",
+      });
+    }
+
     const product = await Product.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true,
@@ -311,6 +358,7 @@ export const updateProduct = async (req, res) => {
   } catch (error) {
     console.error("Update Product Error:", error.message);
 
+    // Handle invalid MongoDB product ID
     if (error.name === "CastError") {
       return res.status(400).json({
         success: false,
@@ -318,6 +366,23 @@ export const updateProduct = async (req, res) => {
       });
     }
 
+    // Handle Mongoose validation errors
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    // Handle duplicate database values
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Duplicate product data",
+      });
+    }
+
+    // Handle unexpected server errors
     return res.status(500).json({
       success: false,
       message: "Failed to update product",
