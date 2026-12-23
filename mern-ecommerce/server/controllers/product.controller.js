@@ -189,11 +189,19 @@ export const createProduct = async (req, res) => {
   try {
     const { name, description, price, category, image, stock } = req.body;
 
-    // Validate required fields
-    if (!name || !description || price === undefined || !category) {
+    // Validate required fields and reject empty strings
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof description !== "string" ||
+      !description.trim() ||
+      price === undefined ||
+      typeof category !== "string" ||
+      !category.trim()
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Please provide all required product details",
+        message: "Please provide valid product details",
       });
     }
 
