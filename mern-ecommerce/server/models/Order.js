@@ -8,37 +8,47 @@ const orderSchema = new mongoose.Schema(
       required: true,
     },
 
-    orderItems: [
-      {
-        product: {
-          type: mongoose.Schema.Types.ObjectId,
-          ref: "Product",
-          required: true,
-        },
+    orderItems: {
+      type: [
+        {
+          product: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Product",
+            required: true,
+          },
 
-        name: {
-          type: String,
-          required: true,
-        },
+          name: {
+            type: String,
+            required: true,
+          },
 
-        image: {
-          type: String,
-          default: "",
-        },
+          image: {
+            type: String,
+            default: "",
+          },
 
-        price: {
-          type: Number,
-          required: true,
-          min: 0,
-        },
+          price: {
+            type: Number,
+            required: true,
+            min: 0,
+          },
 
-        quantity: {
-          type: Number,
-          required: true,
-          min: 1,
+          quantity: {
+            type: Number,
+            required: true,
+            min: 1,
+            validate: {
+              validator: Number.isInteger,
+              message: "Quantity must be a whole number",
+            },
+          },
         },
+      ],
+      validate: {
+        validator: (items) => items.length > 0,
+        message: "An order must contain at least one product",
       },
-    ],
+    },
 
     shippingAddress: {
       fullName: {
@@ -74,18 +84,22 @@ const orderSchema = new mongoose.Schema(
 
     paymentMethod: {
       type: String,
-      enum: ["stripe"],
-      default: "stripe",
+      enum: ["demo"],
+      default: "demo",
     },
 
     paymentStatus: {
       type: String,
-      enum: ["pending", "paid", "failed"],
+      enum: ["pending", "paid", "failed", "cancelled"],
       default: "pending",
     },
-
-    stripeSessionId: {
+    paymentTokenHash: {
       type: String,
+      default: null,
+    },
+
+    paymentExpiresAt: {
+      type: Date,
       default: null,
     },
 
@@ -98,7 +112,7 @@ const orderSchema = new mongoose.Schema(
     totalPrice: {
       type: Number,
       required: true,
-      min: 0,
+      min: 0.01,
     },
   },
   {
